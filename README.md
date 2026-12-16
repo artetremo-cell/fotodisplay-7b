@@ -30,6 +30,13 @@ beschriftet und ganz auf Deutsch.
 - **SD-Karte tauschen** (im ausgeschalteten Zustand) wird erkannt und neu eingelesen. Fotos, die am PC auf die Karte kopiert wurden
   (Ordner `Fotos/`, `DCIM/` oder Hauptordner), werden ebenfalls gezeigt. Formate, die der Rahmen nicht direkt kann,
   wandelt die Weboberfläche auf Knopfdruck um.
+- **Bitcoin-Lotto (optional, standardmäßig aus)**: Solo-Mining, nur solange der Bildschirm in der Ruhezeit dunkel ist.
+  - Rechnet mit der SHA-Hardware auf Kern 1, etwa 200 000 Lose pro Sekunde, und hört beim ersten Antippen sofort auf.
+  - Die Bitcoin-Adresse für einen Gewinn wird in der Weboberfläche eingetragen und mit Prüfsumme kontrolliert (bc1q, bc1p, 1…, 3…).
+  - Pool: public-pool.io:21496 (Solo, ohne Gebühr), änderbar.
+  - Beim Start laufen zwei Selbsttests: der Genesis-Block und Block 1 von der Pool-Nachricht bis zum Hash. Schlägt einer fehl, bleibt das Lotto aus.
+  - Im Menü steht unten „Bitcoin-Lotto: … Lose gespielt“. Ein Gewinn erscheint als Banner auf jedem Foto.
+  - Ehrlich: Die Chance auf einen Block liegt bei etwa 1 zu 50 Milliarden pro Jahr.
 - **Ton vorbereitet**: I2S-Verstärker (z. B. MAX98357A) an den freien Pins 15, 16, 43 oder 44. Die Pins werden in der
   Weboberfläche gewählt. Bluetooth-Lautsprecher gehen über einen I2S- bzw. Klinken-Bluetooth-Sender (der ESP32-S3 kann kein A2DP).
 
@@ -67,6 +74,7 @@ Weitere Werkzeuge:
 ## Sicherheit
 
 - Nur im Heimnetz gedacht. Die Seite kann optional mit einem Kennwort geschützt werden (signiertes Cookie).
+- Einstellungen sind update-sicher: Neue Felder kommen hinten in die Struktur, ältere Einstellungen (WLAN …) werden übernommen.
 - Ändernde Anfragen brauchen einen eigenen Header (CSRF-Schutz). Fremde Hostnamen werden abgelehnt (DNS-Rebinding).
 - Kennwort vergessen: Am Rahmen das Einrichtungs-WLAN starten. Dessen Kennwort steht nur auf dem Bildschirm.
   Über diese Verbindung geht es ohne Seitenkennwort.

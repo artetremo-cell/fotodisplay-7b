@@ -22,12 +22,20 @@ void einstLaden() {
   bool neu = false;
   if (p.begin("rahmen", true)) {
     uint32_t k = p.getUInt("k", 0);
-    if (k == KENNUNG && p.getBytesLength("e") == sizeof(Einstellungen)) p.getBytes("e", &einst, sizeof einst);
-    else neu = true;
+    size_t laenge = p.getBytesLength("e");
+    if (k == KENNUNG && laenge == sizeof(Einstellungen)) p.getBytes("e", &einst, sizeof einst);
+    else if (k == KENNUNG && laenge > 0 && laenge < sizeof(Einstellungen)) {
+      // ältere Firmware: neue Felder stehen hinten und behalten ihre Vorgaben – WLAN usw. bleiben erhalten
+      p.getBytes("e", &einst, laenge);
+      neu = true;
+      logf("Einstellungen von älterer Version übernommen");
+    } else neu = true;
     p.end();
   } else neu = true;
   // Zeichenketten immer abschließen (falls der Speicher beschädigt war)
   einst.name[32] = einst.ssid[32] = einst.pw[64] = einst.kennwortHash[64] = einst.apKennwort[8] = einst.zeitzone[47] = 0;
+  einst.lottoAdresse[sizeof einst.lottoAdresse - 1] = einst.lottoPool[sizeof einst.lottoPool - 1] = 0;
+  if (!einst.lottoPool[0] || !einst.lottoPort) { strcpy(einst.lottoPool, "public-pool.io"); einst.lottoPort = 21496; }
   if (!einst.name[0]) strcpy(einst.name, "Bilderrahmen");
   if (!einst.zeitzone[0]) strcpy(einst.zeitzone, "CET-1CEST,M3.5.0,M10.5.0/3");
   if (einst.anMin >= 1440) einst.anMin = 360;

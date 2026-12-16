@@ -95,6 +95,7 @@ function kopfZeigen() {
   else if (s.karte === 'fehlt') teile.push('Keine Speicherkarte');
   else teile.push('Speicherkarte nicht lesbar');
   if (s.liestEin) teile.push('liest gerade ein …');
+  if (s.lotto && s.lotto.gewonnen) teile.unshift('🎉 Bitcoin-Lotto GEWONNEN!');
   $('#kopfInfo').textContent = teile.join(' · ');
 }
 
@@ -721,6 +722,55 @@ async function einstellungenSeite() {
   for (const id of ['pinBclk', 'pinLrc', 'pinDout']) { wahlSetzen($('#' + id), e[id]); $('#' + id).onchange = () => speichern({ [id]: +$('#' + id).value }); }
   $('#testton').onclick = async () => { try { await api('/api/tontest', { methode: 'POST' }); meldung('Testton läuft …'); } catch (x) { meldung(x.message); } };
 
+  // Bitcoin-Lotto
+  const l = st.lotto || {};
+  const lotto = el(`<div class="karte"><h2 style="margin-top:0">🎰 Bitcoin-Lotto</h2>
+    <p>Wenn der Bildschirm nachts aus ist, kann der Rahmen „Bitcoin-Lotto“ spielen: Er probiert Lose für einen
+    Bitcoin-Block. Ein Treffer ist extrem unwahrscheinlich (viel seltener als ein Lotto-Sechser) – aber möglich.
+    Ein Gewinn geht direkt an die Bitcoin-Adresse unten. Strom: weniger als 1 Watt.</p>
+    ${l.gewonnen ? '<div class="hinweis" style="font-size:1.2rem"><b>🎉 GEWONNEN!</b> Der Rahmen hat einen Bitcoin-Block gefunden. Bitte die Wallet prüfen.</div>' : ''}
+    <label class="schalter"><span>Bitcoin-Lotto in der Ruhezeit spielen</span><input type="checkbox" id="lottoAn"></label>
+    <div class="feld"><label for="lottoAdr">Bitcoin-Adresse für einen Gewinn</label>
+      <input type="text" id="lottoAdr" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="bc1q…">
+      <p class="leise">Am besten in der Wallet-App „Empfangen“ wählen, die Adresse kopieren und hier einfügen.
+      Die Adresse wird geprüft – ein Tippfehler wird erkannt.</p></div>
+    <button class="rand breit" id="lottoAdrOk">Adresse speichern</button>
+    <div id="lottoStand" style="margin-top:14px"></div>
+    <details><summary class="leise" style="cursor:pointer;padding:8px 0">Pool (für Bastler)</summary>
+      <div class="zeiten"><div class="feld"><label for="lottoPool">Solo-Pool</label><input type="text" id="lottoPool" autocapitalize="off"></div>
+      <div class="feld"><label for="lottoPort">Port</label><input type="number" id="lottoPort" min="1" max="65535"></div></div>
+      <p class="leise">Vorgabe: public-pool.io, Port 21496 (Solo-Pool ohne Gebühr – der ganze Block ginge an die Adresse).</p></details></div>`);
+  inhalt.append(lotto);
+  $('#lottoAn').checked = e.lottoAn;
+  $('#lottoAdr').value = e.lottoAdresse || '';
+  $('#lottoPool').value = e.lottoPool; $('#lottoPort').value = e.lottoPort;
+  $('#lottoAn').onchange = async () => {
+    const an = $('#lottoAn').checked;
+    try { zustand.einst = await api('/api/einstellungen', { methode: 'POST', daten: { lottoAn: an } }); meldung(an ? '✓ Bitcoin-Lotto ist an (spielt, wenn der Bildschirm aus ist)' : '✓ Bitcoin-Lotto ist aus', 2500); }
+    catch (x) { $('#lottoAn').checked = !an; meldung(x.message, 6000); }
+  };
+  $('#lottoAdrOk').onclick = async () => {
+    const a = $('#lottoAdr').value.trim();
+    try { zustand.einst = await api('/api/einstellungen', { methode: 'POST', daten: { lottoAdresse: a } }); meldung(a ? '✓ Adresse ist gültig und gespeichert' : '✓ Adresse entfernt, Lotto aus', 3000); if (!a) $('#lottoAn').checked = false; }
+    catch (x) { meldung(x.message, 7000); }
+  };
+  $('#lottoPool').onchange = () => speichern({ lottoPool: $('#lottoPool').value.trim() });
+  $('#lottoPort').onchange = () => speichern({ lottoPort: +$('#lottoPort').value });
+  const lottoStand = () => {
+    const x = (zustand.status && zustand.status.lotto) || {};
+    const z = [];
+    z.push(`<b>Zustand:</b> ${esc(x.zustand || '')}${x.laeuft && x.khs ? ` (${Math.round(x.khs)} 000 Lose pro Sekunde)` : ''}`);
+    z.push(`<b>Lose bisher:</b> ${esc(x.loseText || '0')}`);
+    if (x.beste) z.push(`<b>Bestes Los:</b> ${x.beste < 1 ? x.beste.toPrecision(2).replace('.', ',') : Math.round(x.beste).toLocaleString('de-DE')}
+      – für einen Gewinn nötig: ${x.netz ? Math.round(x.netz).toLocaleString('de-DE') : '…'}`);
+    if (x.angenommen || x.abgelehnt) z.push(`<span class="leise">Anteile beim Pool: ${x.angenommen} angenommen${x.abgelehnt ? `, ${x.abgelehnt} abgelehnt` : ''}</span>`);
+    if (x.hardware === false) z.push('<span class="leise">Hinweis: SHA-Hardware-Test fehlgeschlagen, rechnet langsam in Software.</span>');
+    $('#lottoStand').innerHTML = z.map(t => `<div>${t}</div>`).join('');
+  };
+  lottoStand();
+  clearInterval(window.lottoUhr);
+  window.lottoUhr = setInterval(() => { if (zustand.seite !== 'einstellungen' || !$('#lottoStand')) return clearInterval(window.lottoUhr); statusLaden().then(lottoStand).catch(() => { }); }, 10000);
+
   // Gerät
   const ger = el(`<div class="karte"><h2 style="margin-top:0">🛠️ Gerät</h2>
     <p>Version ${esc(st.version)} · läuft seit ${laufzeitText(st.laufzeit)}</p>
@@ -986,6 +1036,14 @@ async function anleitungSeite() {
       unter <span class="taste">⚙️ Einstellungen</span> → <span class="taste">Kennwort ändern oder entfernen</span>.
       Danach am Rahmen auf <span class="taste">Fertig</span> tippen. Fotos und WLAN bleiben dabei, wie sie sind.</p>
   </div>
+
+  <h2>Bitcoin-Lotto (falls eingeschaltet)</h2>
+  <div class="schritt"><ul>
+    <li>Nachts, wenn der Bildschirm aus ist, spielt der Rahmen ganz von allein „Bitcoin-Lotto“.</li>
+    <li>Im Menü am Rahmen steht unten, wie viele Lose schon gespielt wurden.</li>
+    <li>Ein Gewinn ist <b>sehr</b> unwahrscheinlich. Falls doch: Im Menü steht dann groß <b>„GEWONNEN!“</b> – bitte gleich in der Familie Bescheid geben.</li>
+    <li>Die Fotos merken davon nichts: Sobald jemand den Bildschirm antippt, hört das Lotto sofort auf.</li>
+  </ul></div>
 
   <h2>Gut zu wissen</h2>
   <div class="schritt"><ul>

@@ -13,6 +13,7 @@
 #include "medien.h"
 #include "video.h"
 #include "jpeg.h"
+#include "lotto.h"
 #include "netz.h"
 #include "web.h"
 #include "ui.h"
@@ -56,6 +57,7 @@ void setup() {
   netz::start();
   web::start();
   ui::start();
+  lotto::start();
   logf("PSRAM frei %u KB, intern frei %u KB", heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024,
        heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024);
 }

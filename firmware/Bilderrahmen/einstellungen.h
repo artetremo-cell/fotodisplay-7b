@@ -24,6 +24,12 @@ struct Einstellungen {
   uint8_t lautstaerke = 70;            // 0..100
   int8_t pinBclk = -1, pinLrc = -1, pinDout = -1;
   char zeitzone[48] = "CET-1CEST,M3.5.0,M10.5.0/3";   // Deutschland
+  // --- ab hier neue Felder immer HINTEN anfügen (ältere Einstellungen werden dann übernommen) ---
+  // Bitcoin-Lotto: rechnet nur, wenn der Bildschirm dunkel ist (Solo-Mining, Gewinn an diese Adresse)
+  bool lottoAn = false;
+  char lottoAdresse[100] = "";
+  char lottoPool[64] = "public-pool.io";
+  uint16_t lottoPort = 21496;
 };
 
 extern Einstellungen einst;

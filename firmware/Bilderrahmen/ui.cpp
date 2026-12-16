@@ -3,6 +3,7 @@
 // Zeichnen nur hier (Anzeige-Task, Kern 0, wie der Panel-Interrupt): große Schreibzugriffe auf den Bildspeicher
 // vom anderen Kern lassen das Panel flackern (nur das Video nutzt beide Kerne, mit niedrigerem Pixeltakt).
 #include "ui.h"
+#include "lotto.h"
 #include "board.h"
 #include "jpeg.h"
 #include "medien.h"
@@ -284,7 +285,12 @@ static void menueZeichnen() {
   if (!netz::wlanEingestellt()) h = "WLAN ist noch nicht eingerichtet – siehe Anleitung.";
   else if (!netz::verbunden()) h = "Keine Verbindung zum WLAN. Fotos laufen trotzdem weiter.";
   else if (!netz::zeitOk()) h = "Uhrzeit noch unbekannt – der Rahmen bleibt vorerst immer an.";
-  if (h.length()) text(h, BREITE / 2, HOEHE - 22, GELB, schrift::Normal24, lgfx::middle_center);
+  uint16_t farbe = GELB;
+  if (!h.length()) {   // sonst nichts zu melden: Bitcoin-Lotto (falls eingeschaltet)
+    h = lotto::menueText();
+    if (!lotto::stand().gewonnen) farbe = GRAU;
+  }
+  if (h.length()) text(h, BREITE / 2, HOEHE - 22, farbe, schrift::Normal24, lgfx::middle_center);
   zeigen();
 }
 
@@ -475,6 +481,11 @@ static void hinweisZeichnen(const String& titel, const String& t, bool mitQr) {
 static void fotoUeberlagerungen() {
   if (einst.datumZeigen && fotoDatum) textSchatten(medien::datumText(fotoDatum), 24, HOEHE - 20, schrift::Fett30, lgfx::bottom_left);
   if (einst.uhrZeigen && netz::zeitOk()) textSchatten(uhrText(), BREITE - 24, HOEHE - 16, schrift::Fett40, lgfx::bottom_right);
+  if (einst.lottoAn && lotto::stand().gewonnen) {   // Gewinn nicht übersehen: auf jedem Foto
+    anzeige.fillRoundRect(40, 20, BREITE - 80, 92, 16, GELB);
+    text("Bitcoin-Lotto: GEWONNEN!", BREITE / 2, 48, rgb(20, 20, 20), schrift::Fett40, lgfx::middle_center);
+    text("Bitte gleich in der Familie Bescheid geben.", BREITE / 2, 92, rgb(20, 20, 20), schrift::Normal24, lgfx::middle_center);
+  }
 }
 
 static bool fotoLaden(const medien::Info& i) {

@@ -13,6 +13,7 @@
 #include "ton.h"
 #include "einstellungen.h"
 #include "version.h"
+#include "lotto.h"
 #include "web_dateien.h"
 #include <esp_http_server.h>
 #include <esp_ota_ops.h>
@@ -305,6 +306,17 @@ static esp_err_t status(httpd_req_t* r) {
          ",\"adresse\":" + jsonText(netz::adresse()) + ",\"hostname\":" + jsonText(netz::hostname());
     s += ",\"anzeige\":" + jsonText(ui::zustandText()) + ",\"foto\":" + jsonText(ui::aktuellesFoto());
     s += ",\"laufzeit\":" + String(millis() / 1000);
+    {
+      lotto::Stand l = lotto::stand();
+      char b[400];
+      snprintf(b, sizeof b, ",\"lotto\":{\"an\":%s,\"laeuft\":%s,\"verbunden\":%s,\"lose\":%llu,\"nacht\":%llu,\"beste\":%.6g,"
+               "\"netz\":%.6g,\"pool\":%.6g,\"angenommen\":%lu,\"abgelehnt\":%lu,\"khs\":%.1f,\"gewonnen\":%s,\"hardware\":%s",
+               einst.lottoAn ? "true" : "false", l.laeuft ? "true" : "false", l.verbunden ? "true" : "false",
+               (unsigned long long)l.lose, (unsigned long long)l.loseNacht, l.beste, l.netz, l.pool, (unsigned long)l.angenommen,
+               (unsigned long)l.abgelehnt, l.khs, l.gewonnen ? "true" : "false", l.hardwareOk ? "true" : "false");
+      s += b;
+      s += ",\"zustand\":" + jsonText(l.zustand) + ",\"loseText\":" + jsonText(lotto::zahlText(l.lose)) + "}";
+    }
     // Vorgaben für die Aufbereitung im Browser
     s += ",\"fotoFormat\":{\"b\":1024,\"h\":600,\"q\":0.88},\"miniFormat\":{\"b\":320,\"h\":188,\"q\":0.8}";
     s += ",\"videoFormat\":{\"b\":800,\"h\":448,\"fps\":12,\"q\":0.72,\"ton\":16000,\"maxSek\":1200}";
@@ -490,7 +502,9 @@ static String einstellungenJson() {
              ",\"lautstaerke\":" + String(einst.lautstaerke) + ",\"pinBclk\":" + String(einst.pinBclk) +
              ",\"pinLrc\":" + String(einst.pinLrc) + ",\"pinDout\":" + String(einst.pinDout) +
              ",\"tonBereit\":" + (ton::konfiguriert() ? "true" : "false") + ",\"zeitzone\":" + jsonText(einst.zeitzone) +
-             ",\"ssid\":" + jsonText(einst.ssid) + ",\"kennwort\":" + (einst.kennwortHash[0] ? "true" : "false") + "}";
+             ",\"ssid\":" + jsonText(einst.ssid) + ",\"kennwort\":" + (einst.kennwortHash[0] ? "true" : "false") +
+             ",\"lottoAn\":" + (einst.lottoAn ? "true" : "false") + ",\"lottoAdresse\":" + jsonText(einst.lottoAdresse) +
+             ",\"lottoPool\":" + jsonText(einst.lottoPool) + ",\"lottoPort\":" + String(einst.lottoPort) + "}";
   return s;
 }
 
@@ -526,6 +540,29 @@ static esp_err_t einstellungenSchreiben(httpd_req_t* r) {
   if (d["zeitzone"].is<const char*>()) {
     String z = d["zeitzone"].as<String>();
     if (z.length() > 2 && z.length() < sizeof einst.zeitzone) strlcpy(einst.zeitzone, z.c_str(), sizeof einst.zeitzone);
+  }
+  // Bitcoin-Lotto
+  if (d["lottoAdresse"].is<const char*>()) {
+    String a = d["lottoAdresse"].as<String>(); a.trim();
+    if (a.length() && !lotto::adresseGueltig(a.c_str()))
+      return fehler(r, 400, "Diese Bitcoin-Adresse stimmt nicht (Tippfehler?). Am besten aus der Wallet kopieren und einfügen.");
+    if (a.length() >= sizeof einst.lottoAdresse) return fehler(r, 400, "Adresse zu lang");
+    if (a != einst.lottoAdresse) {
+      strlcpy(einst.lottoAdresse, a.c_str(), sizeof einst.lottoAdresse);
+      lotto::zuruecksetzen();
+    }
+    if (!a.length()) einst.lottoAn = false;
+  }
+  if (d["lottoPool"].is<const char*>()) {
+    String pl = d["lottoPool"].as<String>(); pl.trim();
+    if (pl.length() < 3 || pl.length() >= sizeof einst.lottoPool) return fehler(r, 400, "Pool-Adresse ungültig");
+    strlcpy(einst.lottoPool, pl.c_str(), sizeof einst.lottoPool);
+  }
+  if (d["lottoPort"].is<int>()) einst.lottoPort = constrain((int)d["lottoPort"], 1, 65535);
+  if (d["lottoAn"].is<bool>()) {
+    if (d["lottoAn"] && !lotto::adresseGueltig(einst.lottoAdresse))
+      return fehler(r, 400, "Bitte zuerst eine gültige Bitcoin-Adresse eintragen.");
+    einst.lottoAn = d["lottoAn"];
   }
   // Kennwort: "kennwortNeu" setzen (leer = entfernen), dafür altes Kennwort nötig, falls eins gesetzt ist
   String setzeCookie;
