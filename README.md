@@ -50,6 +50,8 @@ Spätere Updates gehen auch über die Weboberfläche: **Einstellungen → Neue F
 
 Weitere Werkzeuge:
 - `werkzeug/konsole.py`: serielle Konsole mit den Befehlen `info`, `aufgaben`, `log`, `tipp x y`, `foto <pfad>` …
+- `werkzeug/fern.sh <adresse> bild datei.png | tipp x y | wisch 1`: Fernhilfe über WLAN. Damit sieht man, was der Rahmen zeigt,
+  und kann ihn bedienen (`/api/bildschirm`, `/api/tipp`).
 - `werkzeug/bildschirm.py`: Bildschirmfoto über USB.
 - `werkzeug/schriften.py`: erzeugt die Schriften neu aus DejaVu.
 
