@@ -1,0 +1,4 @@
+firmware/build/
+*.bin
+__pycache__/
+firmware/Bilderrahmen/web_dateien.h

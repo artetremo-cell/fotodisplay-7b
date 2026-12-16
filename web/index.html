@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16202c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Bilderrahmen">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/symbol-180.png">
+<link rel="icon" type="image/png" href="/symbol-192.png">
+<title>Bilderrahmen</title>
+<link rel="stylesheet" href="/stil.css">
+</head>
+<body>
+<header id="kopf">
+  <div class="kopf-name" id="kopfName">Bilderrahmen</div>
+  <div class="kopf-info" id="kopfInfo"></div>
+</header>
+
+<main id="inhalt">
+  <div class="laden">Einen Moment …</div>
+</main>
+
+<nav id="leiste" hidden>
+  <button data-seite="fotos" class="reiter"><span class="sym">🖼️</span><span>Fotos</span></button>
+  <button data-seite="videos" class="reiter"><span class="sym">🎬</span><span>Videos</span></button>
+  <button data-seite="einstellungen" class="reiter"><span class="sym">⚙️</span><span>Einstellungen</span></button>
+  <button data-seite="anleitung" class="reiter"><span class="sym">❓</span><span>Anleitung</span></button>
+</nav>
+
+<!-- Dateiauswahl (unsichtbar, wird über den großen Knopf geöffnet) -->
+<input type="file" id="dateiwahl" multiple accept="image/*,video/*,.heic,.heif,.HEIC,.HEIF,.mov,.MOV,.mp4,.m4v,.3gp,.webm,.mkv,.avi" hidden>
+
+<div id="schicht" hidden></div>
+<div id="meldung" hidden></div>
+
+<script src="/lib/exifr.js"></script>
+<script src="/lib/nosleep.js"></script>
+<script src="/aufbereiten.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>
