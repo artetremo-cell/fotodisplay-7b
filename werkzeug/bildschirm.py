@@ -17,6 +17,7 @@ i = puffer.index(b"#BILD "); j = puffer.index(b"\n", i)
 w, h = map(int, puffer[i + 6:j].split()); daten = puffer[j + 1:]
 s.timeout = 2
 while len(daten) < w * h * 2 and time.time() < ende: daten += s.read(w * h * 2 - len(daten))
+if len(daten) < w * h * 2: sys.exit(f"unvollständig: {len(daten)} von {w*h*2} Byte")
 px = bytearray()
 for k in range(0, w * h * 2, 2):
     v = daten[k] | (daten[k + 1] << 8)

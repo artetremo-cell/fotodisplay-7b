@@ -272,7 +272,7 @@ static void menueZeichnen() {
   text(uhrText(), 40, 20, WEISS, schrift::Uhr120);
   text(datumHeute(), 44, 150, GRAU, schrift::Fett40);
   knopf(BREITE - 290, 30, 250, 110, "Schließen", S_KEIN, K_SCHLIESSEN, KACHEL_HELL);
-  const int B = 300, H = 170, G = 30, X0 = (BREITE - 3 * B - 2 * G) / 2, Y1 = 220, Y2 = Y1 + H + 25;
+  const int B = 300, H = 160, G = 30, X0 = (BREITE - 3 * B - 2 * G) / 2, Y1 = 208, Y2 = Y1 + H + 20;   // endet bei 548: Platz für Hinweiszeile
   knopf(X0, Y1, B, H, "Zurück", S_LINKS, K_ZURUECK);
   knopf(X0 + B + G, Y1, B, H, "Videos", S_FILM, K_VIDEOS, BLAU);
   knopf(X0 + 2 * (B + G), Y1, B, H, "Weiter", S_RECHTS, K_WEITER);
@@ -295,7 +295,7 @@ static void videosZeichnenMitLeiste() {
   knoepfe.clear();
   anzeige.fillScreen(HG);
   kopfzeile("Videos", false);
-  knopf(BREITE - 380, 12, 340, 72, "Zu den Fotos", S_FOTO, K_SCHLIESSEN, KACHEL_HELL);
+  knopf(BREITE - 460, 12, 420, 72, "Zu den Fotos", S_FOTO, K_SCHLIESSEN, KACHEL_HELL);
   if (n == 0) {
     absatz("Hier sind noch keine Videos.\n\nVideos kommen über das Handy oder den Computer auf den Rahmen – wie das geht, "
            "steht in der Anleitung (Seite „Neue Fotos und Videos“).", 60, 150, BREITE - 120, WEISS, schrift::Fett40);
@@ -745,7 +745,11 @@ static void auftragAusfuehren(const Auftrag& a) {
       if (dunkel) { manuellAus = false; wachBis = millis() + einst.wachMin * 60000UL; wachAktiv = !zeitplanAn(); einschalten(); }
       letzteBeruehrung = millis();
       break;
-    case A_EINST:
+    case A_EINST: {
+      // kürzere Wachzeit gilt sofort
+      uint32_t spaetestens = millis() + einst.wachMin * 60000UL;
+      if (wachAktiv && (int32_t)(wachBis - spaetestens) > 0) wachBis = spaetestens;
+    }
       drehen(einst.gedreht);
       netz::zeitzoneSetzen();
       // Reihenfolge/Drehung sofort sichtbar machen
@@ -764,7 +768,10 @@ static void auftragAusfuehren(const Auftrag& a) {
         else if (seite == EINRICHTEN) einrichtenZeichnen();
       }
       break;
-    case A_TIPP: tippVerarbeiten(a.x, a.y); letzteBeruehrung = millis(); break;
+    case A_TIPP:   // (Konsole/Test) wie eine echte Berührung
+      if (dunkel) { manuellAus = false; wachBis = millis() + einst.wachMin * 60000UL; wachAktiv = !zeitplanAn(); einschalten(); letzteBeruehrung = millis(); break; }
+      if (wachAktiv) wachBis = millis() + einst.wachMin * 60000UL;
+      tippVerarbeiten(a.x, a.y); letzteBeruehrung = millis(); break;
     case A_WISCH: wischVerarbeiten(a.x); letzteBeruehrung = millis(); break;
     case A_UPDATE_AN:
       if (video::laeuft()) video::stopp();
@@ -804,6 +811,7 @@ static void anzeigeTask(void*) {
     // --- Aufträge ---
     Auftrag a;
     while (xQueueReceive(auftraege, &a, 0) == pdTRUE) auftragAusfuehren(a);
+    jetzt = millis();   // Aufträge setzen Zeitstempel (letzteBeruehrung …) – sonst läuft "jetzt - x" unter Null
     if (updateLaeuft) { vTaskDelay(pdMS_TO_TICKS(50)); continue; }
 
     // --- Berührungen ---
@@ -853,14 +861,15 @@ static void anzeigeTask(void*) {
         videosZeichnenMitLeiste();
         letzteBeruehrung = jetzt;
         if (wachAktiv) wachBis = jetzt + einst.wachMin * 60000UL;
-      } else if (video::pausiert() && jetzt - letzteBeruehrung > einst.menueMin * 60000UL) {
+      } else if (video::pausiert() && (int32_t)(jetzt - letzteBeruehrung) > (int32_t)(einst.menueMin * 60000UL)) {
         video::stopp(); menueSchliessen();
       } else if (wachAktiv) wachBis = jetzt + einst.wachMin * 60000UL;   // während des Videos nicht ausgehen
     }
 
     if (!dunkel) {
       // --- Menüs nach einiger Zeit schließen ---
-      if ((seite == MENUE || seite == VIDEOS || seite == ANLEITUNG) && jetzt - letzteBeruehrung > einst.menueMin * 60000UL)
+      if ((seite == MENUE || seite == VIDEOS || seite == ANLEITUNG) &&
+          (int32_t)(jetzt - letzteBeruehrung) > (int32_t)(einst.menueMin * 60000UL))
         menueSchliessen();
       if (seite == EINRICHTEN && !netz::einrichtungAktiv()) menueSchliessen();   // Einrichtung fertig
       // --- Diashow ---

@@ -637,6 +637,38 @@ static esp_err_t tonTest(httpd_req_t* r) {
   return ok(r);
 }
 
+// ---------- Bildschirmfoto (BMP, RGB565) – Fernhilfe: sehen, was der Rahmen zeigt ----------
+static esp_err_t bildschirm(httpd_req_t* r) {
+  if (!zugang(r, false)) return ESP_OK;
+  const uint8_t* fb = (const uint8_t*)board::vorderpuffer();
+  uint8_t k[66] = {};
+  uint32_t daten = BREITE * HOEHE * 2, gesamt = 66 + daten;
+  auto u32 = [&](int o, uint32_t v) { k[o] = v; k[o + 1] = v >> 8; k[o + 2] = v >> 16; k[o + 3] = v >> 24; };
+  k[0] = 'B'; k[1] = 'M'; u32(2, gesamt); u32(10, 66);
+  u32(14, 40); u32(18, BREITE); u32(22, (uint32_t)(-HOEHE));   // negative Höhe = von oben nach unten
+  k[26] = 1; k[28] = 16; u32(30, 3); u32(34, daten);
+  u32(54, 0xF800); u32(58, 0x07E0); u32(62, 0x001F);
+  httpd_resp_set_type(r, "image/bmp");
+  httpd_resp_set_hdr(r, "Cache-Control", "no-store");
+  if (httpd_resp_send_chunk(r, (const char*)k, sizeof k) != ESP_OK) return ESP_FAIL;
+  for (uint32_t i = 0; i < daten; i += 16384) {
+    uint32_t n = min((uint32_t)16384, daten - i);
+    memcpy(puffer, fb + i, n);   // Kopie: der Bildspeicher liegt im PSRAM und kann sich ändern
+    if (httpd_resp_send_chunk(r, puffer, n) != ESP_OK) return ESP_FAIL;
+  }
+  return httpd_resp_send_chunk(r, nullptr, 0);
+}
+
+// Fernbedienung (Fernhilfe/Test): wie ein Tippen auf den Bildschirm
+static esp_err_t tippen(httpd_req_t* r) {
+  if (!zugang(r, true)) return ESP_OK;
+  JsonDocument d;
+  if (!jsonLesen(r, d)) return fehler(r, 400, "Ungültige Anfrage");
+  if (d["wisch"].is<int>()) ui::wisch((int)d["wisch"] >= 0 ? 1 : -1);
+  else ui::tipp(constrain((int)(d["x"] | 512), 0, BREITE - 1), constrain((int)(d["y"] | 300), 0, HOEHE - 1));
+  return ok(r);
+}
+
 // ---------- Firmware-Update ----------
 static esp_err_t update(httpd_req_t* r) {
   if (!zugang(r, true)) return ESP_OK;
@@ -728,6 +760,8 @@ void start() {
   reg("/api/protokoll", HTTP_GET, protokollSenden);
   reg("/api/tontest", HTTP_POST, tonTest);
   reg("/api/update", HTTP_POST, update);
+  reg("/api/bildschirm", HTTP_GET, bildschirm);
+  reg("/api/tipp", HTTP_POST, tippen);
   reg("/d/*", HTTP_GET, dateiSenden);
   reg("/*", HTTP_GET, statisch);
   logf("Webserver läuft");

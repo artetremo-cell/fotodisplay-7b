@@ -63,13 +63,21 @@ void setup() {
 // ---------- Konsole (Entwicklung/Fehlersuche über USB) ----------
 static void bildSenden() {
   const uint16_t* fb = board::vorderpuffer();
+  Serial.setTxTimeoutMs(3000);   // nicht verwerfen, wenn der PC kurz langsamer liest
   Serial.printf("\n#BILD %d %d\n", BREITE, HOEHE);
   Serial.flush();
   const uint8_t* p = (const uint8_t*)fb;
   size_t n = BREITE * HOEHE * 2;
-  for (size_t i = 0; i < n; i += 4096) { Serial.write(p + i, min((size_t)4096, n - i)); }
+  size_t i = 0;
+  uint32_t start = millis();
+  while (i < n && millis() - start < 60000) {   // USB-CDC verwirft bei vollem Puffer: wiederholen, bis alles raus ist
+    size_t w = Serial.write(p + i, min((size_t)4096, n - i));
+    if (!w) delay(2);
+    i += w;
+  }
   Serial.flush();
   Serial.printf("\n#ENDE\n");
+  Serial.setTxTimeoutMs(100);
 }
 
 static void befehl(String z) {
