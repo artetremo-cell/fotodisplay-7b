@@ -36,7 +36,7 @@ beschriftet und ganz auf Deutsch.
   - Pool: public-pool.io:21496 (Solo, ohne Gebühr), änderbar.
   - Beim Start laufen zwei Selbsttests: der Genesis-Block und Block 1 von der Pool-Nachricht bis zum Hash. Schlägt einer fehl, bleibt das Lotto aus.
   - Im Menü steht unten „Bitcoin-Lotto: … Lose gespielt“. Ein Gewinn erscheint als Banner auf jedem Foto.
-  - Ehrlich: Die Chance auf einen Block liegt bei etwa 1 zu 50 Milliarden pro Jahr.
+  - Ehrlich: Bei etwa 8 Stunden Ruhezeit pro Nacht liegt die Chance auf einen Block bei rund 1 zu 250 Milliarden pro Jahr (Stand Netz-Schwierigkeit Dezember 2026). Ein Lotto-Sechser liegt bei 1 zu 14 Millionen.
 - **Ton vorbereitet**: I2S-Verstärker (z. B. MAX98357A) an den freien Pins 15, 16, 43 oder 44. Die Pins werden in der
   Weboberfläche gewählt. Bluetooth-Lautsprecher gehen über einen I2S- bzw. Klinken-Bluetooth-Sender (der ESP32-S3 kann kein A2DP).
 
