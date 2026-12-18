@@ -26,6 +26,9 @@
 SET_LOOP_TASK_STACK_SIZE(8 * 1024);
 volatile const char* fwKennung = FW_KENNUNG;   // muss in der Datei stehen (Update-Prüfung)
 
+namespace ui { extern volatile uint8_t stelle; }
+static RTC_NOINIT_ATTR uint32_t waechterStelle;   // überlebt den Wächter-Neustart
+extern "C" void esp_task_wdt_isr_user_handler(void) { waechterStelle = 0xA5A50000u | ui::stelle; }
 static const char* startGrund() {
   switch (esp_reset_reason()) {
     case ESP_RST_POWERON: return "Strom an";
@@ -46,6 +49,9 @@ void setup() {
   netz::zeitzoneSetzen();   // Protokoll gleich in Ortszeit
   logf("Fotodisplay %s startet (%s)", FW_VERSION, startGrund());
   if (fwKennung[0] != 'F') logf("?");
+  if ((waechterStelle & 0xFFFF0000u) == 0xA5A50000u && esp_reset_reason() == ESP_RST_TASK_WDT)
+    logf("Wächter: die Anzeige hing an Stelle %u", (unsigned)(waechterStelle & 0xFF));
+  waechterStelle = 0;
   // Hardware im Task auf Kern 0 starten: der Panel-Interrupt läuft dann dort
   static volatile bool fertig = false;
   xTaskCreatePinnedToCore([](void*) { board::start(); fertig = true; vTaskDelete(nullptr); }, "start", 8192, nullptr, 5, nullptr, 0);

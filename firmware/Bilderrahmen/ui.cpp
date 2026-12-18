@@ -188,24 +188,31 @@ static void bildSetzen(const uint16_t* q, int b, int h, int x, int y) {
   }
 }
 
+// Wo steckt die Anzeige gerade? (für die Meldung nach einem Wächter-Neustart)
+volatile uint8_t stelle = 0;
+
+// Liest die Anzeige ein Foto, während der Webserver schreibt, kann der Zugriff auf die Karte lange warten
+// (FAT-Sperre). Das ist kein Hänger: der Wächter pausiert so lange für diese Aufgabe, der Upload lässt Vortritt.
+struct Lesezugriff {
+  bool ueberwacht;
+  Lesezugriff() { ueberwacht = esp_task_wdt_status(nullptr) == ESP_OK; if (ueberwacht) esp_task_wdt_delete(nullptr); sdVorrang(true); }
+  ~Lesezugriff() { sdVorrang(false); if (ueberwacht) { esp_task_wdt_add(nullptr); esp_task_wdt_reset(); } }
+};
+
 static uint8_t* dateiLesen(const String& rel, size_t& n, size_t maxGroesse) {
   n = 0;
+  uint8_t stelleVorher = stelle;
+  stelle = 10;
+  Lesezugriff zugriff;
   FILE* f = fopen(("/sd/" + rel).c_str(), "rb");
+  stelle = stelleVorher;
   if (!f) return nullptr;
   fseek(f, 0, SEEK_END);
   long g = ftell(f);
   fseek(f, 0, SEEK_SET);
   if (g <= 0 || (size_t)g > maxGroesse) { fclose(f); return nullptr; }
   uint8_t* d = (uint8_t*)heap_caps_malloc(g, MALLOC_CAP_SPIRAM);
-  // in Stücken lesen und dazwischen den Wächter füttern; solange hat die Anzeige Vorrang vor Uploads
-  sdVorrang(true);
-  for (long pos = 0; d && pos < g;) {
-    size_t stueck = min((long)65536, g - pos);
-    if (fread(d + pos, 1, stueck, f) != stueck) { free(d); d = nullptr; break; }
-    pos += stueck;
-    if (esp_task_wdt_status(nullptr) == ESP_OK) esp_task_wdt_reset();
-  }
-  sdVorrang(false);
+  if (d && fread(d, 1, g, f) != (size_t)g) { free(d); d = nullptr; }
   fclose(f);
   if (d) n = g;
   return d;
@@ -531,7 +538,10 @@ static void naechstesFoto(int richtung) {
     medien::Info i;
     if (!medien::naechstesFoto(i, richtung)) { fotoGezeigt = false; hinweisPruefen(); return; }
     esp_task_wdt_reset();
-    if (fotoLaden(i)) {
+    stelle = 6;
+    bool geladen = fotoLaden(i);
+    stelle = 7;
+    if (geladen) {
       zeigen();
       fotoGezeigt = true;
       naechstesFotoUm = millis() + einst.dauerS * 1000UL;
@@ -829,7 +839,9 @@ static void anzeigeTask(void*) {
 
     // --- Aufträge ---
     Auftrag a;
+    stelle = 1;
     while (xQueueReceive(auftraege, &a, 0) == pdTRUE) auftragAusfuehren(a);
+    stelle = 2;
     jetzt = millis();   // Aufträge setzen Zeitstempel (letzteBeruehrung …) – sonst läuft "jetzt - x" unter Null
     if (updateLaeuft) { vTaskDelay(pdMS_TO_TICKS(50)); continue; }
 
@@ -892,7 +904,9 @@ static void anzeigeTask(void*) {
         menueSchliessen();
       if (seite == EINRICHTEN && !netz::einrichtungAktiv()) menueSchliessen();   // Einrichtung fertig
       // --- Diashow ---
+      stelle = 3;
       if (seite == DIASHOW || seite == HINWEIS || (seite == EINRICHTEN && einrichtenVonSelbst)) hinweisPruefen();
+      stelle = 4;
       if (seite == DIASHOW) {
         if (!fotoGezeigt) naechstesFoto(1);
         else if (!diashowPause && (int32_t)(jetzt - naechstesFotoUm) > 0) naechstesFoto(1);
@@ -906,6 +920,7 @@ static void anzeigeTask(void*) {
       if (seite == VIDEOS && medien::stand() != gezeichneterStand) videosZeichnenMitLeiste();
       letzteMinute = jetzt / 60000;
     }
+    stelle = 5;
     gezeichneterStand = medien::stand();
 
     // --- Karte prüfen (Selbstheilung: Karte gewechselt / Lesefehler) ---
@@ -937,6 +952,7 @@ static void anzeigeTask(void*) {
       }
     }
 
+    stelle = 0;
     vTaskDelay(pdMS_TO_TICKS(dunkel ? 40 : 15));
   }
 }

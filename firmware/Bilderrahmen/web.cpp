@@ -278,7 +278,9 @@ static esp_err_t dateiSenden(httpd_req_t* r) {
   }
   size_t n;
   esp_err_t e = ESP_OK;
-  while ((n = fread(puffer, 1, PUFFER, f)) > 0) {
+  for (;;) {
+    board::sdVortrittLassen();
+    if ((n = fread(puffer, 1, PUFFER, f)) == 0) break;
     if ((e = httpd_resp_send_chunk(r, puffer, n)) != ESP_OK) break;
   }
   fclose(f);
@@ -366,6 +368,7 @@ static esp_err_t hochladen(httpd_req_t* r) {
   uint64_t gesamt = strtoull(param(r, "gesamt").c_str(), nullptr, 10);
   String voll = "/sd/" + ziel, teil = voll + ".teil";
   letzteUebertragung = millis();
+  board::sdVortrittLassen();
   struct stat st;
   if (stat(voll.c_str(), &st) == 0 && !ersetzen) return antwort(r, 409, "{\"fehler\":\"Datei existiert schon\",\"vorhanden\":true}");
   // Ordner anlegen
@@ -398,6 +401,7 @@ static esp_err_t hochladen(httpd_req_t* r) {
     letzteUebertragung = millis();
   }
   fclose(f);
+  board::sdVortrittLassen();
   uint32_t jetzt = stat(teil.c_str(), &st) == 0 ? st.st_size : 0;
   if (!gut) {
     // halbes Stück abschneiden, damit der Browser sauber fortsetzen kann
@@ -405,6 +409,7 @@ static esp_err_t hochladen(httpd_req_t* r) {
     return antwort(r, 500, "{\"fehler\":\"Übertragung unterbrochen\",\"groesse\":" + String(pos) + "}");
   }
   if (ende) {
+    board::sdVortrittLassen();
     if (stat(voll.c_str(), &st) == 0) remove(voll.c_str());
     if (rename(teil.c_str(), voll.c_str()) != 0) return fehler(r, 500, "Umbenennen fehlgeschlagen");
     if (!ziel.startsWith(".rahmen/")) {

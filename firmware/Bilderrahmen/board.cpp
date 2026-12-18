@@ -133,7 +133,6 @@ static void touchStart() {
     int mx = c[0] | (c[1] << 8), my = c[2] | (c[3] << 8);
     if (mx > 0 && my > 0) { gtMaxX = mx; gtMaxY = my; }
   }
-  logf("Touch GT911 %s (%dx%d)", touchOk ? "ok" : "FEHLT", gtMaxX, gtMaxY);
 }
 
 static void touchTask(void*) {
@@ -151,7 +150,7 @@ static void touchTask(void*) {
     i2cFreigeben();
     if (!ok) {
       // Touch-Chip antwortet nicht mehr (Störung): nach 2 s neu starten – Selbstheilung
-      if (++fehler == 160) { logf("Touch antwortet nicht – starte neu"); touchStart(); fehler = 0; }
+      if (++fehler == 160) { logf("Touch antwortet nicht – starte neu"); touchStart(); logf("Touch GT911 %s", touchOk ? "wieder ok" : "FEHLT"); fehler = 0; }
     } else fehler = 0;
     if (n >= 0) {
       Finger f;
@@ -444,6 +443,10 @@ void start() {
   touchStart();
   panelStart();
   expBit(EX_LCD_VDD, true);
+  // Nach dem Einschalten ist der Touch-Chip manchmal noch nicht bereit: bis zu 3 weitere Versuche
+  int versuche = 1;
+  for (; versuche < 4 && !touchOk; versuche++) { delay(100); touchStart(); }
+  logf("Touch GT911 %s (%dx%d, Versuch %d)", touchOk ? "ok" : "FEHLT", gtMaxX, gtMaxY, versuche);
   xTaskCreatePinnedToCore(touchTask, "touch", 4096, nullptr, 3, nullptr, 0);
 }
 
