@@ -197,7 +197,15 @@ static uint8_t* dateiLesen(const String& rel, size_t& n, size_t maxGroesse) {
   fseek(f, 0, SEEK_SET);
   if (g <= 0 || (size_t)g > maxGroesse) { fclose(f); return nullptr; }
   uint8_t* d = (uint8_t*)heap_caps_malloc(g, MALLOC_CAP_SPIRAM);
-  if (d && fread(d, 1, g, f) != (size_t)g) { free(d); d = nullptr; }
+  // in Stücken lesen und dazwischen den Wächter füttern; solange hat die Anzeige Vorrang vor Uploads
+  sdVorrang(true);
+  for (long pos = 0; d && pos < g;) {
+    size_t stueck = min((long)65536, g - pos);
+    if (fread(d + pos, 1, stueck, f) != stueck) { free(d); d = nullptr; break; }
+    pos += stueck;
+    if (esp_task_wdt_status(nullptr) == ESP_OK) esp_task_wdt_reset();
+  }
+  sdVorrang(false);
   fclose(f);
   if (d) n = g;
   return d;

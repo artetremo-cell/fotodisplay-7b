@@ -2,6 +2,7 @@
 #include "jpeg.h"
 #include <esp_jpeg_dec.h>
 #include <esp_heap_caps.h>
+#include <esp_task_wdt.h>
 #include "board.h"
 
 namespace jpeg {
@@ -107,6 +108,7 @@ bool dekodierenBlock(const uint8_t* d, size_t n, uint16_t* ziel, int b, int h, b
   int zeile = 0;
   for (int i = 0; ok && i < anzahl; i++) {
     io.outbuf = blockPuffer;
+    if ((i & 7) == 0 && esp_task_wdt_status(nullptr) == ESP_OK) esp_task_wdt_reset();   // großer Dekodier-Lauf bei vollem Kern 0 (WLAN) – Wächter füttern
     int e2 = jpeg_dec_process(hd, &io);
     if (e2 != JPEG_ERR_OK) { logf("JPEG-Block: Schritt %d/%d Fehler %d (len %d)", i, anzahl, e2, len); ok = false; break; }
     int zeilen = io.out_size / (b * 2);

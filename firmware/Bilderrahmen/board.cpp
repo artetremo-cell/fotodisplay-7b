@@ -387,6 +387,12 @@ bool sdStart() {
   return false;
 }
 bool sdOk() { return sdBereit; }
+static volatile uint32_t vorrangSeit = 0;
+void sdVorrang(bool an) { vorrangSeit = an ? (millis() | 1) : 0; }
+void sdVortrittLassen() {
+  // höchstens 3 s warten – ein Foto ist in unter einer Sekunde gelesen
+  while (vorrangSeit && millis() - vorrangSeit < 3000) vTaskDelay(pdMS_TO_TICKS(5));
+}
 const char* sdLaufwerk() { static char d[3] = "0:"; d[0] = '0' + (pdrv == 0xFF ? 0 : pdrv); return d; }
 bool sdKarteSteckt() { return sdBereit || sdLetzteKarteDa; }
 

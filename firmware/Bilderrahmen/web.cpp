@@ -392,6 +392,7 @@ static esp_err_t hochladen(httpd_req_t* r) {
     int n = httpd_req_recv(r, puffer, min(rest, PUFFER));
     if (n == HTTPD_SOCK_ERR_TIMEOUT) continue;
     if (n <= 0) { gut = false; break; }
+    board::sdVortrittLassen();   // liest die Anzeige gerade ein Foto? Dann kurz warten
     if (fwrite(puffer, 1, n, f) != (size_t)n) { gut = false; break; }
     rest -= n;
     letzteUebertragung = millis();

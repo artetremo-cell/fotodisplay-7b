@@ -51,6 +51,10 @@ bool rtcDa();
 bool sdStart();                    // (neu) einbinden; true = Karte lesbar
 void sdEnde();
 bool sdOk();
+// Vorrang für die Anzeige: Liest sie gerade ein Foto, lässt der Webserver beim Schreiben kurz den Vortritt
+// (sonst schnappt er sich die Karte immer wieder und das Lesen dauert >5 s -> Wächter-Neustart)
+void sdVorrang(bool an);
+void sdVortrittLassen();
 const char* sdLaufwerk();          // "0:" für FatFs-Aufrufe (f_opendir usw.)
 bool sdKarteSteckt();             // Karte antwortet (evtl. unlesbares Format)
 uint64_t sdGesamt();
